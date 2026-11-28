@@ -4,6 +4,26 @@ A native macOS menu bar app for keeping an eye on your AI subscriptions. See usa
 
 Built with Swift 6, SwiftUI, and AppKit for macOS 14 or later.
 
+## Install
+
+Install with Homebrew on macOS 14 or later:
+
+```sh
+brew install --cask jabreeflor/tap/openusage
+open -a OpenUsage
+```
+
+Update with `brew upgrade --cask jabreeflor/tap/openusage`. Uninstall with `brew uninstall --cask jabreeflor/tap/openusage`. Uninstalling leaves preferences and provider credentials or logs in place.
+
+Release builds are ad-hoc signed and not notarized by Apple, so on first launch macOS shows a "cannot verify" warning and quits the app. If you trust the release, choose **Open Anyway** in **System Settings > Privacy & Security**, or clear the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/OpenUsage.app
+open -a OpenUsage
+```
+
+You can also download the universal ZIP from [GitHub Releases](https://github.com/jabreeflor/OpenUsage/releases), or [build from source](#build-and-run).
+
 ## Features
 
 - **Usage at a glance:** provider tiles with depletion gauges and reset times, plus a compact menu bar indicator.
@@ -26,12 +46,9 @@ Subscription limits and token history come from separate sources. Token totals r
 
 Claude weekly limits, Codex weekly limits, and Cursor included usage were verified during development. See the [build log](docs/BUILD_LOG.md) for verification details and remaining issues. Provider APIs and local file formats can change.
 
-## Homebrew packaging
+## Releasing
 
-Homebrew release packaging is available via `./scripts/package-release.sh 0.1.0`
-or the **Package release** GitHub Actions workflow. It produces a universal Mac
-app ZIP, checksum, and matching cask. Installation through Homebrew requires
-publishing the release and cask first; see [Homebrew distribution](docs/HOMEBREW.md).
+Package a release with `./scripts/package-release.sh <version>` or the **Package release** GitHub Actions workflow. Either produces a universal app ZIP, its checksum, and a matching cask. Publish the ZIP to GitHub Releases, then update `Casks/openusage.rb` in [jabreeflor/homebrew-tap](https://github.com/jabreeflor/homebrew-tap). See [Homebrew distribution](docs/HOMEBREW.md) for details.
 
 ## Build and run
 
