@@ -74,7 +74,40 @@ public struct SystemKeychainStore: KeychainStoring, Sendable {
         self.backend = backend
     }
 
+    /// Reads a generic password. With `account == nil`, several items can share `service` (for example a stale
+    /// `Claude Code` item next to the current one under the login user's name), so the most recently modified
+    /// item is read. Listing attributes never shows a Keychain prompt; only the chosen item's data is read.
     public func readGenericPassword(service: String, account: String? = nil) throws -> Data? {
+        if account == nil, let newestAccount = try newestAccount(forService: service) {
+            return try readSingleGenericPassword(service: service, account: newestAccount)
+        }
+        return try readSingleGenericPassword(service: service, account: account)
+    }
+
+    /// Returns the account of the most recently modified item for `service`, or `nil` when the items cannot be
+    /// listed (the caller then falls back to a single unscoped read).
+    private func newestAccount(forService service: String) throws -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        let (status, result) = backend.copyMatching(query)
+        guard status == errSecSuccess, let items = result as? [[String: Any]] else {
+            return nil
+        }
+        let newest = items
+            .compactMap { item -> (account: String, modified: Date)? in
+                guard let account = item[kSecAttrAccount as String] as? String else { return nil }
+                let modified = item[kSecAttrModificationDate as String] as? Date ?? .distantPast
+                return (account, modified)
+            }
+            .max { $0.modified < $1.modified }
+        return newest?.account
+    }
+
+    private func readSingleGenericPassword(service: String, account: String?) throws -> Data? {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

@@ -900,6 +900,43 @@ final class LiveProvidersTests: XCTestCase {
         try store.deleteGenericPassword(service: service, account: account)
     }
 
+    func testKeychainStoreReadsMostRecentlyModifiedItemWhenServiceHasSeveralAccounts() throws {
+        final class DuplicateServiceBackend: SecItemBackend, @unchecked Sendable {
+            let items: [(account: String, modified: Date, data: Data)]
+            init(items: [(account: String, modified: Date, data: Data)]) { self.items = items }
+
+            func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: Any?) {
+                if query[kSecReturnAttributes as String] as? Bool == true {
+                    let attributes: [[String: Any]] = items.map {
+                        [kSecAttrAccount as String: $0.account, kSecAttrModificationDate as String: $0.modified]
+                    }
+                    return (errSecSuccess, attributes)
+                }
+                if let account = query[kSecAttrAccount as String] as? String {
+                    guard let match = items.first(where: { $0.account == account }) else {
+                        return (errSecItemNotFound, nil)
+                    }
+                    return (errSecSuccess, match.data)
+                }
+                return (errSecSuccess, items.first?.data)
+            }
+
+            func add(_ attributes: [String: Any]) -> OSStatus { errSecUnimplemented }
+            func update(_ query: [String: Any], attributesToUpdate: [String: Any]) -> OSStatus { errSecUnimplemented }
+            func delete(_ query: [String: Any]) -> OSStatus { errSecUnimplemented }
+        }
+
+        let stale = Data("stale-credentials".utf8)
+        let current = Data("current-credentials".utf8)
+        let store = SystemKeychainStore(backend: DuplicateServiceBackend(items: [
+            ("Claude Code", Date(timeIntervalSince1970: 1_769_000_000), stale),
+            ("someone", Date(timeIntervalSince1970: 1_795_000_000), current)
+        ]))
+
+        XCTAssertEqual(try store.readGenericPassword(service: "Claude Code-credentials", account: nil), current)
+        XCTAssertEqual(try store.readGenericPassword(service: "Claude Code-credentials", account: "Claude Code"), stale)
+    }
+
     func testKeychainStoreWriteReadUpdateDeleteAgainstIsolatedTestService() throws {
         let store = SystemKeychainStore()
         let service = "dev.jabree.OpenUsage.tests.\(UUID().uuidString)"
